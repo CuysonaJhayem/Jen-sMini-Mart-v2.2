@@ -262,6 +262,7 @@ export default function App() {
   const cash = parseFloat(cashInput)||0;
 
   const addToCart = (product, customPrice = null, customLabel = null) => {
+    setShowGrid(false); // auto-hide grid when adding to cart
     if (customPrice !== null) {
       setCart(prev => [...prev, { ...product, barcode: product.barcode + "_" + Date.now(), price: customPrice, qty: 1, label: customLabel || product.name }]);
       return;
@@ -399,9 +400,9 @@ export default function App() {
   // ─── POS TAB ─────────────────────────────────────────────────────────────
   const POSTab = () => {
     const [search, setSearch] = useState("");
-    const filteredProds = products.filter(p =>
-      search.trim().length === 0 || p.name.toLowerCase().includes(search.toLowerCase())
-    );
+    const filteredProds = search.trim().length > 0
+      ? products.filter(p => p.name.toLowerCase().includes(search.toLowerCase()))
+      : [];
     const handleTap = (p) => {
       if (p.is_timbang) { setTimbangModal(p); setTimbangQty(""); setSearch(""); }
       else { setQtyModal(p); setQtyInput("1"); setSearch(""); }
@@ -432,41 +433,32 @@ export default function App() {
           </div>
         </div>
 
-        {/* Collapsible Products Grid */}
-        <div style={{ flexShrink:0,borderBottom:`1px solid ${G.border}`,background:G.card }}>
-          <button onClick={()=>setShowGrid(v=>!v)}
-            style={{ width:"100%",background:"none",border:"none",cursor:"pointer",padding:"7px 14px",display:"flex",justifyContent:"space-between",alignItems:"center" }}>
-            <span style={{ color:G.muted,fontSize:11,fontWeight:700,textTransform:"uppercase",letterSpacing:1 }}>
-              {showGrid?"▼":"▶"} Products ({products.length})
-            </span>
-            <span style={{ color:G.muted,fontSize:11 }}>{showGrid?"Hide":"Show"}</span>
-          </button>
-          {showGrid && (
-            <div style={{ padding:"0 10px 10px",maxHeight:190,overflowY:"auto" }}>
-              {filteredProds.length === 0 ? (
-                <div style={{ display:"flex",justifyContent:"space-between",alignItems:"center",padding:"6px 4px" }}>
-                  <span style={{ color:G.muted,fontSize:13 }}>"{search}" not found</span>
-                  <Btn onClick={()=>{ setNewProductModal("MANUAL-"+Date.now()); setNewProd({name:search,price:"",category:"Others"}); setSearch(""); }} color={G.green} small>
-                    <Icon name="plus" size={13} color={G.white}/> Add
-                  </Btn>
-                </div>
-              ) : (
-                <div style={{ display:"grid",gridTemplateColumns:"1fr 1fr",gap:7 }}>
-                  {filteredProds.map(p=>(
-                    <button key={p.id} onClick={()=>handleTap(p)}
-                      style={{ background:p.is_timbang?`${G.orange}18`:G.mid,border:`1.5px solid ${p.is_timbang?`${G.orange}55`:G.border}`,borderRadius:10,padding:"9px 11px",cursor:"pointer",display:"flex",flexDirection:"column",gap:3,textAlign:"left" }}>
-                      <div style={{ display:"flex",alignItems:"center",gap:4 }}>
-                        {p.is_timbang && <span style={{ fontSize:12 }}>⚖️</span>}
-                        <span style={{ color:G.text,fontWeight:600,fontSize:12,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",maxWidth:120 }}>{p.name}</span>
-                      </div>
-                      <span style={{ color:p.is_timbang?G.orange:G.bright,fontWeight:800,fontSize:13 }}>{fmt(p.price)}{p.is_timbang?"/kg":""}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-        </div>
+        {/* Products Grid — shows only when searching */}
+        {search.trim().length > 0 && (
+          <div style={{ flexShrink:0,borderBottom:`1px solid ${G.border}`,background:G.card,padding:"8px 10px",maxHeight:220,overflowY:"auto" }}>
+            {filteredProds.length === 0 ? (
+              <div style={{ display:"flex",justifyContent:"space-between",alignItems:"center",padding:"6px 4px" }}>
+                <span style={{ color:G.muted,fontSize:13 }}>"{search}" not found</span>
+                <Btn onClick={()=>{ setNewProductModal("MANUAL-"+Date.now()); setNewProd({name:search,price:"",category:"Others"}); setSearch(""); }} color={G.green} small>
+                  <Icon name="plus" size={13} color={G.white}/> Add
+                </Btn>
+              </div>
+            ) : (
+              <div style={{ display:"grid",gridTemplateColumns:"1fr 1fr",gap:7 }}>
+                {filteredProds.map(p=>(
+                  <button key={p.id} onClick={()=>handleTap(p)}
+                    style={{ background:p.is_timbang?`${G.orange}18`:G.mid,border:`1.5px solid ${p.is_timbang?`${G.orange}55`:G.border}`,borderRadius:10,padding:"9px 11px",cursor:"pointer",display:"flex",flexDirection:"column",gap:3,textAlign:"left" }}>
+                    <div style={{ display:"flex",alignItems:"center",gap:4 }}>
+                      {p.is_timbang && <span style={{ fontSize:12 }}>⚖️</span>}
+                      <span style={{ color:G.text,fontWeight:600,fontSize:12,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",maxWidth:120 }}>{p.name}</span>
+                    </div>
+                    <span style={{ color:p.is_timbang?G.orange:G.bright,fontWeight:800,fontSize:13 }}>{fmt(p.price)}{p.is_timbang?"/kg":""}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         <div style={{ flex:1,overflowY:"auto",padding:"10px 14px 0" }}>
           {cart.length === 0 ? (
@@ -512,11 +504,7 @@ export default function App() {
           )}
         </div>
         <div style={{ flexShrink:0,borderTop:`2px solid ${G.border}`,background:G.mid,padding:14 }}>
-          {cart.length > 0 && (
-            <div style={{ marginBottom:10,display:"flex",gap:6,flexWrap:"wrap" }}>
-              {cart.map(i=>(<span key={i.barcode} style={{ background:G.card,color:G.muted,fontSize:11,padding:"2px 8px",borderRadius:20,border:`1px solid ${G.border}` }}>{i.label || `${i.name} ×${i.qty}`}</span>))}
-            </div>
-          )}
+
           <div style={{ display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:12 }}>
             <div>
               <div style={{ color:G.muted,fontSize:11,fontWeight:700,textTransform:"uppercase",letterSpacing:1 }}>Total</div>
